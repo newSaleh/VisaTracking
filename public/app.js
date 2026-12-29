@@ -126,7 +126,7 @@ $('save').onclick=()=>{
 const ripe=x=>!x.sentAt&&diff(x.dueAt)>=0,soon=x=>!x.sentAt&&diff(x.dueAt)<0;
 function render(){
   const d=due(),paid=live().filter(x=>x.paidAt),bin=items.filter(x=>x.deletedAt),u=d.filter(ripe).length,s=d.filter(soon),w=d.length-u-s.length,none=d.filter(x=>x.amount==null).length;
-  $('total').innerHTML=money(sum(d))+' <small>ريال</small>';
+  $('total').innerHTML=(loaded?money(sum(d)):"—")+' <small>ريال</small>';
   if(loaded)$('sub').textContent=d.length?[u&&`${u} حان موعدها`,w&&`${w} بانتظار السداد`,s.length&&`${s.length} قادمة، أقربها ${day(s[0].dueAt)}`,none&&`${none} بلا مبلغ`].filter(Boolean).join('، '):'لا توجد مبالغ معلّقة';
   $('openReport').disabled=!d.length;
   if(tab==='bin'&&!bin.length)tab='due';
@@ -406,9 +406,14 @@ $('logout').onclick=()=>{
 
 /* ---------- التشغيل ---------- */
 render();
+/* لا تبقى الصفحة على «جارٍ التحميل» دون تفسير */
+const stuck=()=>{if(loaded||!$('gate').hidden)return;$('sub').innerHTML='لم تصل التذكيرات بعد. هي محفوظة على الخادم. <button id="again" class="gear">إعادة المحاولة</button>';$('again').onclick=()=>location.reload()};
+setInterval(()=>{if(loaded||!$('gate').hidden||document.hidden)waited=0;else if(++waited===8)stuck()},1000);
+let waited=0;const old=navigator.serviceWorker?.controller;
 navigator.serviceWorker?.register('/sw.js').catch(()=>{});
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(old&&!loaded&&$('gate').hidden)location.reload()});
 db=await connect({gate,
-  status:(s,n)=>{$('sync').textContent=s==='ok'?'محفوظ ومتزامن':s==='busy'?'جارٍ الحفظ…':n?'محفوظ على هذا الجهاز، وسيُرفع عند عودة الاتصال':'لا يوجد اتصال، تعرض الصفحة آخر نسخة محفوظة'},
+  status:(s,n)=>{$('sync').textContent=s==='ok'?'محفوظ ومتزامن':s==='busy'?'جارٍ الحفظ…':n?'محفوظ على هذا الجهاز، وسيُرفع عند عودة الاتصال':!loaded?'لا يوجد اتصال بالخادم، وتُعاد المحاولة تلقائيًا':'لا يوجد اتصال، تعرض الصفحة آخر نسخة محفوظة'},
   lost:n=>toast(`تعذّر حفظ ${n} من التعديلات على الخادم. راجع آخر ما أدخلته.`)});
 db.collection('items').onSnapshot(s=>{
   if(s.metadata.fromCache&&!s.size)return;

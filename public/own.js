@@ -32,8 +32,10 @@ async function forget() {
 }
 /* مخزن الجهاز للصور: ما لم يُرفع بعد (b-…) وصور المسودة */
 export const idb = (mode, fn) => new Promise((ok, no) => {
-  const o = indexedDB.open('visa', 1); o.onupgradeneeded = () => o.result.createObjectStore('d'); o.onerror = () => no(o.error);
-  o.onsuccess = () => { const t = o.result.transaction('d', mode), q = fn(t.objectStore('d')); t.oncomplete = () => { ok(q?.result); o.result.close(); }; t.onerror = t.onabort = () => { no(t.error); o.result.close(); }; };
+  // ذاكرة المتصفح قد لا ترد أبدًا في بعض الأجهزة، فلا ننتظر فتحها أكثر من 4 ثوانٍ
+  let late = false; const timer = setTimeout(() => { late = true; no(new Error('idb')); }, 4000);
+  const o = indexedDB.open('visa', 1); o.onupgradeneeded = () => o.result.createObjectStore('d'); o.onerror = () => { clearTimeout(timer); no(o.error); };
+  o.onsuccess = () => { clearTimeout(timer); if (late) return o.result.close(); const t = o.result.transaction('d', mode), q = fn(t.objectStore('d')); t.oncomplete = () => { ok(q?.result); o.result.close(); }; t.onerror = t.onabort = () => { no(t.error); o.result.close(); }; };
 });
 const local = new Map(); // صور هذه الجلسة: id -> { url, blob }
 export const pic = id => local.get(id)?.url || '/api/blob/' + encodeURIComponent(id);
@@ -72,11 +74,19 @@ export async function connect({ gate, status, lost }) {
   }
 
   let running = false, again = false, retry, wait = 2000;
-  const lock = f => navigator.locks ? navigator.locks.request('vt-sync', f) : f();
+  // صفحة أخرى مجمّدة في الخلفية قد تحجز المزامنة، فلا ننتظرها أكثر من 4 ثوانٍ
+  async function lock(f) {
+    if (!navigator.locks) return f();
+    let began = false; const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4000);
+    try { return await navigator.locks.request('vt-sync', { signal: stop.signal }, () => { began = true; clearTimeout(timer); return f(); }); }
+    catch (e) { if (began) throw e; return f(); } finally { clearTimeout(timer); }
+  }
   let left = 0;
   async function round() {
-    let down; try { left = await upload(); } catch (e) { if (e?.status === 401) throw e; down = e; } // تعثّر صورة لا يوقف حفظ التذكيرات
-    const keys = waiting().slice(0, 100), ops = keys.map(read);
+    // أول مرة: التذكيرات قبل أي شيء آخر، ثم تُرفع الصور والتعديلات في الجولة التالية
+    const first = !fresh; if (first) again = true;
+    let down; if (!first) try { left = await upload(); } catch (e) { if (e?.status === 401) throw e; down = e; } // تعثّر صورة لا يوقف حفظ التذكيرات
+    const keys = first ? [] : waiting().slice(0, 100), ops = keys.map(read);
     const r = await call('sync', { since: rev, ops });
     if (r.full) docs = {};
     for (const [p, b] of r.docs) if (b) docs[p] = b; else delete docs[p];
@@ -98,7 +108,7 @@ export async function connect({ gate, status, lost }) {
   let socket, reopen = 3000;
   function live() {
     if (document.hidden || (socket && socket.readyState < 2)) return;
-    const s = socket = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/live');
+    let s; try { s = socket = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/live'); } catch { return; }
     s.onopen = () => reopen = 3000;
     s.onmessage = e => { if (e.data !== 'pong' && Number(e.data) !== rev) sync(); };
     s.onclose = () => { if (socket !== s) return; socket = null; setTimeout(() => { if (!document.hidden) sync(); }, reopen); reopen = Math.min(reopen * 2, 60000); };
@@ -109,8 +119,12 @@ export async function connect({ gate, status, lost }) {
   setInterval(() => { if (!document.hidden) { try { socket?.readyState === 1 && socket.send('ping'); } catch {} sync(); } }, 60000);
 
   if (localStorage.getItem(IN) !== '1') { await gate(); localStorage.setItem(IN, '1'); }
-  for (const k of await idb('readonly', o => o.getAllKeys()).catch(() => [])) if (String(k).startsWith('b-')) { const b = await idb('readonly', o => o.get(k)); if (b) local.set(k.slice(2), { url: URL.createObjectURL(b.data), blob: b.data }); }
   refresh(); sync(); navigator.storage?.persist?.();
+  (async () => {
+    let n = 0;
+    for (const k of await idb('readonly', o => o.getAllKeys())) if (String(k).startsWith('b-') && !local.has(k.slice(2))) { const b = await idb('readonly', o => o.get(k)); if (b) { local.set(k.slice(2), { url: URL.createObjectURL(b.data), blob: b.data }); n++; } }
+    if (n) refresh();
+  })().catch(() => {});
 
   const snap = p => ({ id: p.split('/')[1], exists: p in view, data: () => copy(view[p]), metadata: { fromCache: !(fresh || rev) } });
   const listen = f => { listeners.add(f); queueMicrotask(f); return () => listeners.delete(f); };
