@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>متابعة مبالغ الفيزا</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1f4b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="المبالغ">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="gate" hidden><form id="gateForm">
+  <img src="icon-192.png" alt="">
+  <h1>متابعة مبالغ الفيزا</h1>
+  <p id="gateMsg">أدخل كلمة المرور لفتح التذكيرات.</p>
+  <input type="text" name="username" autocomplete="username" value="visa" hidden>
+  <input type="text" id="gateCode" placeholder="رمز الاستعادة" aria-label="رمز الاستعادة" hidden>
+  <input type="password" id="gatePass" autocomplete="current-password" placeholder="كلمة المرور" aria-label="كلمة المرور" required>
+  <button class="main" id="gateGo">دخول</button>
+  <p class="err" id="gateErr" role="alert"></p>
+</form></div>
+<header class="band">
+  <div class="top"><h1>المبالغ التي لم تُسدد</h1><span class="row"><button id="openReport" class="main">تقرير غير المسدد</button><button id="openSet" class="gear">الإعدادات</button></span></div>
+  <div class="num" id="total">0 <small>ريال</small></div>
+  <p id="sub">جارٍ تحميل التذكيرات…</p>
+  <span id="sync" role="status"></span>
+</header>
+<div id="nag" hidden><span>فعّل التنبيه اليومي حتى لا تنسى أي دفعة.</span><button id="nagOn">تفعيل</button></div>
+<div class="wrap">
+  <section class="add" id="addBox">
+    <h2>تذكير جديد</h2>
+    <textarea id="newText" aria-label="نص التذكير" placeholder="مرتجع زبون فيزا الدائري مبلغ 1,064 ريال محادثة فاطمة"></textarea>
+    <p class="found" id="newFound"></p>
+    <label class="check" id="splitRow" hidden><input type="checkbox" id="split" checked>كل سطر تذكير مستقل</label>
+    <div class="tray" id="newTray"></div>
+    <input type="file" id="newFile" accept="image/*" multiple hidden>
+    <div class="row"><button id="newPick" class="grow">إضافة صور</button><button id="save" class="main grow">حفظ التذكير</button></div>
+  </section>
+  <section>
+    <div class="tabs"><button id="tabDue" aria-pressed="true">لم تُسدد</button><button id="tabPaid" aria-pressed="false">سُددت</button><button id="tabBin" aria-pressed="false" hidden>المحذوفة</button></div>
+    <div class="tools"><input id="q" type="search" placeholder="بحث بالاسم أو المبلغ" aria-label="بحث"><select id="sort" aria-label="الترتيب"><option value="old">الأقدم أولًا</option><option value="new">الأحدث أولًا</option><option value="big">الأعلى مبلغًا</option></select></div>
+    <div id="list"></div>
+    <input type="file" id="cardFile" accept="image/*" multiple hidden>
+  </section>
+</div>
+
+<dialog id="edit" class="sheet"><div class="in">
+  <div class="dh"><h2>تعديل التذكير</h2><button class="quiet" data-close>إغلاق</button></div>
+  <textarea id="edText" aria-label="نص التذكير"></textarea>
+  <p class="found" id="edFound" style="margin:0"></p>
+  <label>تاريخ التذكير<input type="date" id="edDate"></label>
+  <label class="check"><input type="checkbox" id="edSent">أُرسل إلى الجهة المعنية</label>
+  <div class="tray" id="edTray" style="margin:0"></div>
+  <input type="file" id="edFile" accept="image/*" multiple hidden>
+  <button id="edPick">إضافة صور</button>
+  <button id="edSave" class="main">حفظ التعديل</button>
+  <button id="edDel" class="quiet warn">حذف التذكير</button>
+</div></dialog>
+
+<dialog id="send" class="sheet"><div class="in">
+  <div class="dh"><h2>إرسال إلى WhatsApp</h2><button class="quiet" data-close>إغلاق</button></div>
+  <div class="prev" id="sendPrev"></div>
+  <button id="sendAll" class="main">إرسال النص والصور</button>
+  <button id="sendShare" class="solid">إرسالها مجمّعة في صورة واحدة</button>
+  <div class="two"><button id="sendCopyImg">نسخ الصورة</button><button id="sendCopyTxt">نسخ النص</button></div>
+  <a id="sendWa" class="btn" target="_blank" rel="noopener">فتح WhatsApp بالنص فقط</a>
+</div></dialog>
+
+<dialog id="report" class="sheet"><div class="in">
+  <div class="dh"><h2 id="rTitle">تقرير غير المسدد</h2><button class="quiet" data-close>إغلاق</button></div>
+  <select id="rGroup" aria-label="نوع المبالغ"></select>
+  <div class="sum" id="rSum"></div>
+  <label class="check"><input type="checkbox" id="rImgs" checked>إرفاق صور المحادثات في التقرير</label>
+  <button id="rPdf" class="main">إنشاء ملف PDF</button>
+  <button id="rCopy">نسخ التقرير كنص</button>
+</div></dialog>
+
+<dialog id="settings" class="sheet"><div class="in">
+  <div class="dh"><h2>الإعدادات</h2><button class="quiet" data-close>إغلاق</button></div>
+  <fieldset><legend>التنبيه اليومي</legend>
+    <p id="pushState" class="meta"></p>
+    <button id="pushOn" class="main">تفعيل التنبيه على هذا الجهاز</button>
+    <button id="pushTest" hidden>إرسال تنبيه تجريبي</button>
+    <label>وقت التنبيه بتوقيت السعودية<select id="hour"></select></label>
+  </fieldset>
+  <form id="passForm"><fieldset><legend>تغيير كلمة المرور</legend>
+    <input type="text" name="username" autocomplete="username" value="visa" hidden>
+    <input type="password" id="passOld" autocomplete="current-password" placeholder="الكلمة الحالية" aria-label="الكلمة الحالية" required>
+    <input type="password" id="passNew" autocomplete="new-password" placeholder="الكلمة الجديدة (8 أحرف على الأقل)" aria-label="الكلمة الجديدة" minlength="8" required>
+    <button>تغيير كلمة المرور</button>
+  </fieldset></form>
+  <button id="logout" class="quiet warn">تسجيل الخروج من هذا الجهاز</button>
+</div></dialog>
+
+<dialog id="view"><div class="bar"><button data-close>إغلاق</button><span class="grow" id="vCount"></span><button id="vPrev">السابقة</button><button id="vNext">التالية</button><button id="vSave">مشاركة</button></div><div id="strip"></div></dialog>
+<div id="toast" popover="manual" role="status"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
