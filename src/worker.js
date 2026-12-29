@@ -180,20 +180,21 @@ export class Store extends DurableObject {
     return json({ ok: true });
   }
 
-  /* ---- التنبيه: كل صباح بكل ما لم يُسدد، والخامسة عصرًا إن بقي ما لم يُرسل. لا تمر أي بيانات عبر خدمة التنبيه، بل يسأل الجهاز الخادم عنها ---- */
-  hour() { return this.meta('hour') ?? 9; }
+  /* ---- التنبيه: كل يوم بما حان موعده ولم يُسدد، والخامسة عصرًا إن بقي ما لم يُرسل. لا تمر أي بيانات عبر خدمة التنبيه، بل يسأل الجهاز الخادم عنها ---- */
+  hour() { return this.meta('hour') ?? 11; }
   next(now = Date.now()) {
     const day = Math.floor((now + KSA) / DAY) * DAY - KSA, at = [];
     for (const d of [0, DAY]) for (const h of [this.hour(), 17]) at.push(day + d + h * 36e5);
     return Math.min(...at.filter(t => t > now + 1000));
   }
   due() {
-    const l = this.sql.exec("SELECT body FROM docs WHERE gone=0 AND path LIKE 'items/%'").toArray().map(d => JSON.parse(d.body)).filter(d => !d.paidAt && !d.deletedAt);
+    const l = this.sql.exec("SELECT body FROM docs WHERE gone=0 AND path LIKE 'items/%'").toArray().map(d => JSON.parse(d.body)).filter(d => !d.paidAt && !d.deletedAt)
+      .map(d => ({ ...d, late: Math.floor((Date.now() + KSA) / DAY) - Math.floor(((d.dueAt || d.createdAt || Date.now()) + KSA) / DAY) })).filter(d => d.late >= 0 || d.sentAt);
     const sum = l.reduce((s, d) => s + (parse(String(d.text || '')).amount || 0), 0), unsent = l.filter(d => !d.sentAt).length;
-    const old = l.length ? Math.floor((Date.now() + KSA) / DAY) - Math.floor((Math.min(...l.map(d => d.createdAt || Date.now())) + KSA) / DAY) : 0;
+    const old = Math.max(0, ...l.map(d => d.late));
     return { count: l.length, unsent,
-      title: l.length ? `${plural(l.length, 'مبلغ واحد لم يُسدد', 'مبلغان لم يُسددا', 'مبالغ لم تُسدد', 'مبلغًا لم يُسدد', 'مبلغ لم يُسدد')}: ${money(sum)} ريال` : 'لا توجد مبالغ معلّقة',
-      body: [unsent && `${unsent} لم تُرسل بعد`, old > 0 && 'أقدمها منذ ' + plural(old, 'يوم', 'يومين', 'أيام', 'يومًا', 'يوم')].filter(Boolean).join('، ') };
+      title: l.length ? `${plural(l.length, 'مبلغ واحد حان سداده', 'مبلغان حان سدادهما', 'مبالغ حان سدادها', 'مبلغًا حان سدادها', 'مبلغ حان سدادها')}: ${money(sum)} ريال` : 'لا توجد مبالغ حان موعدها',
+      body: [unsent && `${unsent} لم تُرسل بعد`, old > 0 && 'أقدمها متأخر ' + plural(old, 'يومًا', 'يومين', 'أيام', 'يومًا', 'يوم')].filter(Boolean).join('، ') };
   }
   async vapid() {
     let k = this.meta('vapid');

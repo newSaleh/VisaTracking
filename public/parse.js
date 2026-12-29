@@ -9,3 +9,14 @@ export function parse(text) {
 }
 export const money = n => n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 export const plural = (n, one, two, few, many, hund) => n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? n + ' ' + few : n % 100 >= 11 ? n + ' ' + many : n + ' ' + hund;
+
+/* الموعد في آخر النص: 2027-01-16، أو 1/16/27 كما يكتبه الهاتف (شهر/يوم)، أو 16/1/2027 (يوم/شهر). يعيد النص دون الموعد */
+export function takeDate(line) {
+  const m = lat(line).match(/^([\s\S]*?)[\s،,(\-–]*(?:موعد[هة]?\s*:?\s*)?(?<![\d/])(\d{1,4})[/\-](\d{1,2})[/\-](\d{4}|\d{2})(?:[,،]?\s*\d{1,2}:\d{2}\s*(?:AM|PM|ص|م)?)?\)?\s*$/i);
+  if (!m) return { text: line, due: null };
+  let [y, mo, d] = m[2].length === 4 ? [+m[2], +m[3], +m[4]] : m[4].length === 2 ? [2000 + +m[4], +m[2], +m[3]] : [+m[4], +m[3], +m[2]];
+  if (mo > 12 && d <= 12) [mo, d] = [d, mo];
+  const t = new Date(y, mo - 1, d, 12);
+  if (y < 2020 || y > 2100 || t.getMonth() !== mo - 1 || t.getDate() !== d) return { text: line, due: null };
+  return { text: line.slice(0, m[1].length).trim(), due: t.getTime() };
+}

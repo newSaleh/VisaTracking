@@ -35,8 +35,10 @@
 <div class="wrap">
   <section class="add" id="addBox">
     <h2>تذكير جديد</h2>
-    <textarea id="newText" aria-label="نص التذكير" placeholder="مرتجع زبون فيزا الدائري مبلغ 1,064 ريال محادثة فاطمة"></textarea>
+    <textarea id="newText" aria-label="نص التذكير" placeholder="مرتجع زبون مبلغ 500 ريال محادثة محمد"></textarea>
     <p class="found" id="newFound"></p>
+    <label for="newDue">موعد السداد</label>
+    <div class="when"><input type="date" id="newDue"><button data-in="0">اليوم</button><button data-in="7">بعد أسبوع</button><button data-in="14">بعد أسبوعين</button></div>
     <label class="check" id="splitRow" hidden><input type="checkbox" id="split" checked>كل سطر تذكير مستقل</label>
     <div class="tray" id="newTray"></div>
     <input type="file" id="newFile" accept="image/*" multiple hidden>
@@ -44,7 +46,7 @@
   </section>
   <section>
     <div class="tabs"><button id="tabDue" aria-pressed="true">لم تُسدد</button><button id="tabPaid" aria-pressed="false">سُددت</button><button id="tabBin" aria-pressed="false" hidden>المحذوفة</button></div>
-    <div class="tools"><input id="q" type="search" placeholder="بحث بالاسم أو المبلغ" aria-label="بحث"><select id="sort" aria-label="الترتيب"><option value="old">الأقدم أولًا</option><option value="new">الأحدث أولًا</option><option value="big">الأعلى مبلغًا</option></select></div>
+    <div class="tools"><input id="q" type="search" placeholder="بحث بالاسم أو المبلغ" aria-label="بحث"><select id="sort" aria-label="الترتيب"><option value="old">حسب الموعد</option><option value="new">الأحدث إضافة</option><option value="big">الأعلى مبلغًا</option></select></div>
     <div id="list"></div>
     <input type="file" id="cardFile" accept="image/*" multiple hidden>
   </section>
@@ -54,7 +56,7 @@
   <div class="dh"><h2>تعديل التذكير</h2><button class="quiet" data-close>إغلاق</button></div>
   <textarea id="edText" aria-label="نص التذكير"></textarea>
   <p class="found" id="edFound" style="margin:0"></p>
-  <label>تاريخ التذكير<input type="date" id="edDate"></label>
+  <label>موعد السداد<input type="date" id="edDate" required></label>
   <label class="check"><input type="checkbox" id="edSent">أُرسل إلى الجهة المعنية</label>
   <div class="tray" id="edTray" style="margin:0"></div>
   <input type="file" id="edFile" accept="image/*" multiple hidden>
