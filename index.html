@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>متابعة مبالغ الفيزا</title>
-<meta name="claude:search" content="متابعة المبالغ والمرتجعات غير المسددة. يلصق المستخدم نص التذكير ويرفق صور محادثات WhatsApp، ثم يرسل النص والصور في صورة واحدة، ويعلّم ما سُدد، ويصدر تقرير PDF بغير المسدد. واجهة عربية بشريط كحلي وبطاقات بيضاء. Refund and payment reminder tracker with photo attachments and unpaid report.">
+<meta name="claude:search" content="متابعة المبالغ والمرتجعات غير المسددة. يلصق المستخدم نص التذكير ويرفق صور محادثات WhatsApp، ثم يرسل النص والصور في صورة واحدة أو يرسل الكل في ملف واحد، ويتابع ما لم يُرسل وما ينتظر السداد، ويصدر تقرير PDF بغير المسدد. واجهة عربية بشريط كحلي وبطاقات بيضاء. Refund and payment reminder tracker with photo attachments and unpaid report.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;
@@ -48,8 +48,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--hot);flex:none;ma
 .tray img{width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
 .tray button{position:absolute;top:-6px;left:-6px;min-height:0;width:32px;height:32px;padding:0;border-radius:50%;background:var(--ink);color:var(--bg);border:2px solid var(--bg);font-size:18px}
 .drop{outline:3px dashed var(--hot);outline-offset:8px;border-radius:6px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--field);border-radius:12px;padding:4px;margin-bottom:10px}
-.tabs button{border:0;border-radius:9px;color:var(--soft)}
+.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--field);border-radius:12px;padding:4px;margin-bottom:10px}
+.tabs button{padding-inline:6px;border:0;border-radius:9px;color:var(--soft)}
 .tabs [aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:700;box-shadow:0 1px 4px #0b1f4b2e}
 .tools{display:grid;grid-template-columns:minmax(0,1fr) 138px;gap:8px;margin-bottom:6px}
 article{border-bottom:1px solid var(--line);padding:18px 0}
@@ -63,6 +63,9 @@ article .txt{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
 .shots button{padding:0;flex:none;width:84px;height:112px;overflow:hidden;background:var(--field)}
 .shots img{width:100%;height:100%;object-fit:cover;object-position:top}
 article .row{margin-top:10px}
+article:has(+.grp){border-bottom:0}
+.grp{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--field);border-radius:12px;padding:10px 14px;margin-top:16px}
+.grp h3{margin:0;font-size:17px;line-height:1.4}.grp h3 span{display:block;font-weight:400;font-size:14px;color:var(--soft)}
 .empty{padding:44px 12px;text-align:center;color:var(--soft)}
 .empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:4px}
 dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:100%;border-radius:18px}
@@ -87,7 +90,7 @@ dialog h2{margin:0}
 .sum b{white-space:nowrap}
 #toast{position:fixed;inset-inline:16px;bottom:18px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border:0;border-radius:12px;padding:10px 16px;display:flex;gap:14px;align-items:center;z-index:9;inset-block-start:auto}
 #toast:not(:popover-open){display:none}
-#toast button{color:inherit;border-color:currentColor;min-height:36px;padding:6px 12px}
+#toast button{white-space:nowrap;color:inherit;border-color:currentColor;min-height:36px;padding:6px 12px}
 </style>
 </head>
 <body>
@@ -107,9 +110,10 @@ dialog h2{margin:0}
     <div class="row"><button id="newPick" class="grow">إضافة صور</button><button id="save" class="main grow">حفظ التذكير</button></div>
   </section>
   <section>
-    <div class="tabs"><button id="tabDue" aria-pressed="true">لم تُسدد</button><button id="tabPaid" aria-pressed="false">سُددت</button></div>
+    <div class="tabs"><button id="tabDue" aria-pressed="true">لم تُسدد</button><button id="tabPaid" aria-pressed="false">سُددت</button><button id="tabBin" aria-pressed="false" hidden>المحذوفة</button></div>
     <div class="tools"><input id="q" type="search" placeholder="بحث بالاسم أو المبلغ" aria-label="بحث"><select id="sort" aria-label="الترتيب"><option value="old">الأقدم أولًا</option><option value="new">الأحدث أولًا</option><option value="big">الأعلى مبلغًا</option></select></div>
     <div id="list"></div>
+    <input type="file" id="cardFile" accept="image/*" multiple hidden>
   </section>
 </div>
 
@@ -118,11 +122,12 @@ dialog h2{margin:0}
   <textarea id="edText" aria-label="نص التذكير"></textarea>
   <p class="found" id="edFound" style="margin:0"></p>
   <label>تاريخ التذكير<input type="date" id="edDate"></label>
+  <label class="check"><input type="checkbox" id="edSent">أُرسل إلى الجهة المعنية</label>
   <div class="tray" id="edTray" style="margin:0"></div>
   <input type="file" id="edFile" accept="image/*" multiple hidden>
   <button id="edPick">إضافة صور</button>
   <button id="edSave" class="main">حفظ التعديل</button>
-  <button id="edDel" class="quiet warn">حذف التذكير نهائيًا</button>
+  <button id="edDel" class="quiet warn">نقل إلى المحذوفة</button>
 </div></dialog>
 
 <dialog id="send" class="sheet"><div class="in">
@@ -135,7 +140,7 @@ dialog h2{margin:0}
 </div></dialog>
 
 <dialog id="report" class="sheet"><div class="in">
-  <div class="dh"><h2>تقرير غير المسدد</h2><button class="quiet" data-close>إغلاق</button></div>
+  <div class="dh"><h2 id="rTitle">تقرير غير المسدد</h2><button class="quiet" data-close>إغلاق</button></div>
   <select id="rGroup" aria-label="نوع المبالغ"></select>
   <div class="sum" id="rSum"></div>
   <label class="check"><input type="checkbox" id="rImgs" checked>إرفاق صور المحادثات في التقرير</label>
@@ -171,7 +176,7 @@ const days=t=>Math.max(0,Math.round((new Date().setHours(0,0,0,0)-new Date(t).se
 const age=t=>{const d=days(t);return d===0?'اليوم':d===1?'أمس':'منذ '+plural(d,'','يومين','أيام','يومًا','يوم')};
 const day=t=>new Date(t).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'long',year:'numeric'});
 const isoDay=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const due=()=>items.filter(x=>!x.paidAt).sort((a,b)=>a.createdAt-b.createdAt);
+const live=()=>items.filter(x=>!x.deletedAt),due=()=>live().filter(x=>!x.paidAt).sort((a,b)=>a.createdAt-b.createdAt);
 
 /* ---------- تنبيهات ---------- */
 let toastT;
@@ -206,6 +211,9 @@ async function blobOf(id){
 }
 async function pictures(ids){const r=await Promise.allSettled((ids||[]).map(async id=>decode(await blobOf(id))));return{list:r.filter(x=>x.status==='fulfilled').map(x=>x.value),missing:r.filter(x=>x.status!=='fulfilled').length}}
 
+/* الصور التي لم تُحفظ بعد تبقى في الجهاز لو أُغلقت الصفحة */
+const idb=(mode,fn)=>new Promise(ok=>{try{const o=indexedDB.open('visa-draft',1);o.onupgradeneeded=()=>o.result.createObjectStore('d');o.onerror=()=>ok();o.onsuccess=()=>{try{const t=o.result.transaction('d',mode),q=fn(t.objectStore('d'));t.oncomplete=()=>{ok(q.result);o.result.close()};t.onerror=t.onabort=()=>ok()}catch{ok()}}}catch{ok()}});
+
 /* حقل صور يُستخدم في الإضافة والتعديل */
 function tray(box,input,pick,zone,change){
   let ph=[];
@@ -222,7 +230,7 @@ function tray(box,input,pick,zone,change){
   zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drop')});
   zone.addEventListener('dragleave',()=>zone.classList.remove('drop'));
   zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drop');add(e.dataTransfer.files)});
-  return{add,get n(){return ph.length},set(ids){ph=(ids||[]).map(id=>({id,url:src(id)}));draw()},
+  return{add,get n(){return ph.length},blobs:()=>ph.map(p=>p.blob).filter(Boolean),restore(l){ph=[...l.map(blob=>({blob,url:URL.createObjectURL(blob)})),...ph];draw()},set(ids){ph=(ids||[]).map(id=>({id,url:src(id)}));draw()},
     async upload(say){
       const need=ph.filter(p=>!p.id);
       if(need.length&&!assets)throw{code:'no_assets'};
@@ -235,20 +243,29 @@ const saveErr=e=>toast(e?.code==='no_assets'?'رفع الصور غير متاح 
 /* ---------- إضافة ---------- */
 const linesOf=t=>{const l=t.split('\n').map(clean).filter(Boolean);return l.length>1&&l.every(x=>/مبلغ|ريال/.test(x)&&parse(x).amount!=null)?l:null};
 const bulk=()=>newTray.n===0&&$('split').checked?linesOf($('newText').value):null;
-function foundLine(el,text){
+function foundLine(el,text,skip){
   const t=clean(text);if(!t){el.textContent='';return}
   const p=parse(t);
-  el.innerHTML=(p.amount!=null?`المبلغ <b>${money(p.amount)} ريال</b>`:'<span class="warn">لم يظهر مبلغ في النص</span>')+(p.chat?`، محادثة <b>${esc(p.chat)}</b>`:'');
+  el.innerHTML=(p.amount!=null?`المبلغ <b>${money(p.amount)} ريال</b>`:'<span class="warn">لم يظهر مبلغ في النص</span>')+(p.chat?`، محادثة <b>${esc(p.chat)}</b>`:'')+twin(p,skip);
+}
+/* تنبيه قبل تسجيل المبلغ نفسه مرتين */
+function twin(p,skip){
+  if(p.amount==null)return'';
+  const m=live().filter(x=>x.id!==skip&&x.amount===p.amount&&fold(x.chat)===fold(p.chat)&&(!x.paidAt||days(x.paidAt)<=30)).sort((a,b)=>(a.paidAt?1:0)-(b.paidAt?1:0))[0];
+  return m?`<br><span class="warn">انتبه: يوجد تذكير بالمبلغ والمحادثة نفسيهما، ${m.paidAt?'سُدد '+age(m.paidAt):'لم يُسدد، سُجّل '+age(m.createdAt)}.</span>`:'';
 }
 function draft(){
   const t=$('newText').value,all=newTray.n===0&&linesOf(t),b=bulk();
   $('splitRow').hidden=!all;$('save').textContent=b?`حفظ التذكيرات (${b.length})`:'حفظ التذكير';
   if(b)$('newFound').innerHTML=`<b>${count(b.length)}</b> بمجموع <b>${money(sum(b.map(parse)))} ريال</b>. أضف صور كل تذكير لاحقًا من «تعديل».`;else foundLine($('newFound'),t);
+  if(kept&&(t.trim()||newTray.n))$('newFound').innerHTML+='<br><span class="warn">هذا التذكير لم يُحفظ بعد.</span>';
+  if(restored)idb('readwrite',o=>o.put(newTray.blobs(),'photos'));
   store.set('draft',t);
 }
-let newTray={n:0};newTray=tray($('newTray'),$('newFile'),$('newPick'),$('addBox'),draft);
+let newTray={n:0},kept=false,restored=false;newTray=tray($('newTray'),$('newFile'),$('newPick'),$('addBox'),draft);
 $('newText').value=store.get('draft')||'';
-$('newText').oninput=$('split').onchange=draft;draft();
+kept=!!$('newText').value.trim();$('newText').oninput=$('split').onchange=draft;draft();
+idb('readonly',o=>o.get('photos')).then(l=>{restored=true;if(l?.length){kept=true;newTray.restore(l)}});
 /* لصق صورة في أي مكان من الصفحة */
 document.addEventListener('paste',e=>{if(document.querySelector('dialog[open]')||e.defaultPrevented)return;const f=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(f.length){e.preventDefault();newTray.add(f)}});
 $('save').onclick=()=>{
@@ -263,59 +280,89 @@ $('save').onclick=()=>{
         await col.doc().set({text:list[i],images,createdAt:now+i,paidAt:null,sentAt:null});
         if(b)$('newText').value=list.slice(i+1).join('\n');
       }
-      $('newText').value='';newTray.set([]);
+      $('newText').value='';kept=false;newTray.set([]);
       toast(b?`حُفظ ${count(list.length)}`:'حُفظ التذكير');
     }catch(e){saveErr(e)}
   }).then(draft);
 };
 
 /* ---------- القائمة ---------- */
+const LATE=2,unsent=()=>due().filter(x=>!x.sentAt);
 function render(){
-  const d=due(),paid=items.filter(x=>x.paidAt),none=d.filter(x=>x.amount==null).length;
+  const d=due(),paid=live().filter(x=>x.paidAt),bin=items.filter(x=>x.deletedAt),u=unsent().length,w=d.length-u,none=d.filter(x=>x.amount==null).length;
   $('total').innerHTML=money(sum(d))+' <small>ريال</small>';
-  if(loaded)$('sub').textContent=d.length?`${count(d.length)}، أقدمها ${age(d[0].createdAt)}`+(none?`، منها ${none} بلا مبلغ`:''):'لا توجد مبالغ معلّقة';
+  if(loaded)$('sub').textContent=d.length?[u&&`${u} لم تُرسل بعد`,w&&`${w} بانتظار السداد`,none&&`${none} بلا مبلغ`,`أقدمها ${age(d[0].createdAt)}`].filter(Boolean).join('، '):'لا توجد مبالغ معلّقة';
   $('openReport').disabled=!d.length;
-  $('tabDue').textContent=`لم تُسدد (${d.length})`;$('tabPaid').textContent=`سُددت (${paid.length})`;
-  $('tabDue').setAttribute('aria-pressed',tab==='due');$('tabPaid').setAttribute('aria-pressed',tab==='paid');
+  if(tab==='bin'&&!bin.length)tab='due';
+  $('tabBin').hidden=!bin.length;
+  for(const[k,t,n,c]of[['tabDue','due','لم تُسدد',d.length],['tabPaid','paid','سُددت',paid.length],['tabBin','bin','المحذوفة',bin.length]]){$(k).textContent=`${n} (${c})`;$(k).setAttribute('aria-pressed',tab===t)}
   if(!loaded)return;
-  const q=fold($('q').value.trim()),key=x=>tab==='paid'?x.paidAt:x.createdAt,o=$('sort').value;
-  let l=(tab==='due'?d:paid).filter(x=>!q||q.split(/\s+/).every(w=>x.fold.includes(w)));
+  const q=fold($('q').value.trim()),key=x=>tab==='bin'?x.deletedAt:tab==='paid'?x.paidAt:x.createdAt,o=$('sort').value;
+  let l=({due:d,paid,bin})[tab].filter(x=>!q||q.split(/\s+/).every(w=>x.fold.includes(w)));
   l.sort((a,b)=>o==='big'?(b.amount||0)-(a.amount||0):o==='new'?key(b)-key(a):key(a)-key(b));
-  $('list').innerHTML=l.slice(0,shown).map(card).join('')+(l.length>shown?`<div class="empty"><button data-a="more">عرض المزيد (${l.length-shown})</button></div>`:'')
+  let h='';
+  if(tab==='due'){
+    const A=l.filter(x=>!x.sentAt),B=l.filter(x=>x.sentAt);l=[...A,...B];const cut=l.slice(0,shown);
+    if(A.length)h+=grp('لم تُرسل بعد',A,A.length>1&&!q?'<button class="main" data-a="all">إرسال الكل في ملف واحد</button>':'')+cut.filter(x=>!x.sentAt).map(card).join('');
+    if(B.length)h+=grp('أُرسلت، بانتظار السداد',B,'')+cut.filter(x=>x.sentAt).map(card).join('');
+  }else h=l.slice(0,shown).map(card).join('');
+  $('list').innerHTML=h+(l.length>shown?`<div class="empty"><button data-a="more">عرض المزيد (${l.length-shown})</button></div>`:'')
    ||(q?'<div class="empty"><b>لا نتائج</b>جرّب جزءًا من الاسم أو المبلغ.</div>'
-     :tab==='due'?(items.length?'<div class="empty"><b>كل المبالغ سُددت</b>ستظهر هنا التذكيرات الجديدة.</div>':'<div class="empty"><b>ابدأ بأول تذكير</b>الصق نص الرسالة وأضف صور المحادثة ثم احفظ. يمكنك لصق عدة رسائل دفعة واحدة، كل رسالة في سطر.</div>')
+     :tab==='due'?(live().length?'<div class="empty"><b>كل المبالغ سُددت</b>ستظهر هنا التذكيرات الجديدة.</div>':'<div class="empty"><b>ابدأ بأول تذكير</b>الصق نص الرسالة وأضف صور المحادثة ثم احفظ. يمكنك لصق عدة رسائل دفعة واحدة، كل رسالة في سطر.</div>')
      :'<div class="empty"><b>لا شيء هنا بعد</b>ما تعلّمه «تم السداد» ينتقل إلى هنا.</div>');
 }
-const card=x=>`<article data-id="${esc(x.id)}"><div class="head"><span class="meta">${x.paidAt?'سُدد '+age(x.paidAt):age(x.createdAt)+'، '+day(x.createdAt)}${!x.paidAt&&x.sentAt?`، <b>أُرسل ${age(x.sentAt)}</b>`:''}</span><span class="amt num">${x.amount!=null?money(x.amount)+' <small>ريال</small>':'<small class="warn">بلا مبلغ</small>'}</span></div>
+const grp=(t,l,btn)=>`<div class="grp"><h3>${t}<span>${count(l.length)}، ${money(sum(l))} ريال</span></h3>${btn}</div>`;
+const card=x=>{
+  const when=x.deletedAt?'حُذف '+age(x.deletedAt):x.paidAt?'سُدد '+age(x.paidAt)+'، '+day(x.paidAt)
+    :(days(x.createdAt)>=LATE?`<b>${age(x.createdAt)}</b>`:age(x.createdAt))+'، '+day(x.createdAt)+(x.sentAt?'، '+(days(x.sentAt)>=1?`<b>أُرسل ${age(x.sentAt)} ولم يُسدد</b>`:'أُرسل اليوم'):'');
+  const open=!x.paidAt&&!x.deletedAt,btns=x.deletedAt?'<button class="solid" data-a="restore">استعادة</button><button class="quiet warn" data-a="purge">حذف نهائي</button>'
+    :x.paidAt?'<button data-a="unpay">إعادة إلى غير المسدد</button><button data-a="send">إرسال</button><button class="quiet" data-a="edit">تعديل</button>'
+    :x.sentAt?'<button class="solid" data-a="pay">تم السداد</button><button data-a="send">إرسال مجددًا</button><button class="quiet" data-a="edit">تعديل</button>'
+    :'<button class="solid" data-a="send">إرسال</button><button data-a="pay">تم السداد</button><button class="quiet" data-a="edit">تعديل</button>';
+  return`<article data-id="${esc(x.id)}"><div class="head"><span class="meta">${when}</span><span class="amt num">${x.amount!=null?money(x.amount)+' <small>ريال</small>':'<small class="warn">بلا مبلغ</small>'}</span></div>
 <p class="txt">${esc(x.text)}</p>${x.images.length?`<div class="shots">${x.images.map((id,i)=>`<button data-a="view" data-i="${i}" aria-label="فتح الصورة ${i+1}"><img loading="lazy" alt="" src="/_blob/${encodeURIComponent(id)}"></button>`).join('')}</div>`:''}
-<div class="row">${x.paidAt?'<button data-a="unpay">إعادة إلى غير المسدد</button>':'<button class="solid" data-a="pay">تم السداد</button>'}<button data-a="send">إرسال</button><button class="quiet" data-a="edit">${x.images.length||x.paidAt?'تعديل':'تعديل وإضافة صور'}</button></div></article>`;
+<div class="row">${btns}${open&&!x.images.length?'<button class="quiet warn" data-a="photo">بلا صور، أضفها</button>':''}</div></article>`};
 const patch=async(x,data)=>{try{await db.doc('items/'+x.id).update(data);return true}catch(e){toast(why(e));return false}};
+let photoFor;
+$('cardFile').onchange=async()=>{
+  const f=[...$('cardFile').files],id=photoFor;$('cardFile').value='';if(!f.length)return;
+  if(!assets)return saveErr({code:'no_assets'});
+  try{
+    const ids=[];let k=0;for(const x of f){toast(`رفع الصور ${++k} من ${f.length}…`);const b=await shrink(x),r=await assets.upload(b,{type:b.type});cache.set(r.id,b);ids.push(r.id)}
+    const x=items.find(i=>i.id===id);if(x&&await patch(x,{images:[...x.images,...ids]}))toast('أُضيفت الصور');
+  }catch(e){saveErr(e)}
+};
 $('list').onclick=async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
   if(a==='more'){shown+=60;return render()}
+  if(a==='all')return openReport('unsent');
   const x=items.find(i=>i.id===b.closest('article').dataset.id);if(!x)return;
+  if((a==='pay'&&!x.sentAt||a==='purge')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent=a==='pay'?'لم يُرسل بعد، أكّد السداد':'أكّد الحذف النهائي';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=t}},4000);return}
+  if(a==='purge'){b.disabled=true;try{await db.doc('items/'+x.id).delete();dropAssets(x.images.filter(i=>!usedElse(i,x)))}catch(e){toast(why(e));b.disabled=false}}
+  if(a==='restore'){b.disabled=true;if(await patch(x,{deletedAt:null}))toast('أُعيد التذكير');else b.disabled=false}
+  if(a==='photo'){photoFor=x.id;$('cardFile').click()}
   if(a==='pay'){b.disabled=true;if(await patch(x,{paidAt:Date.now()}))toast('نُقل إلى «سُددت»','تراجع',()=>patch(x,{paidAt:null}));else b.disabled=false}
   if(a==='unpay'){b.disabled=true;if(!await patch(x,{paidAt:null}))b.disabled=false}
   if(a==='view')openView(x,+b.dataset.i);
   if(a==='send')openSend(x);
   if(a==='edit')openEdit(x);
 };
-for(const[k,t]of[['tabDue','due'],['tabPaid','paid']])$(k).onclick=()=>{tab=t;shown=60;$('sort').value=t==='paid'?'new':store.get('sort')||'old';render()};
+for(const[k,t]of[['tabDue','due'],['tabPaid','paid'],['tabBin','bin']])$(k).onclick=()=>{tab=t;shown=60;$('sort').value=t!=='due'?'new':store.get('sort')||'old';render()};
 $('q').oninput=()=>{shown=60;render()};
 $('sort').value=store.get('sort')||'old';$('sort').onchange=()=>{if(tab==='due')store.set('sort',$('sort').value);render()};
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close()});
 
 /* ---------- تعديل ---------- */
-let cur,armed;const edTray=tray($('edTray'),$('edFile'),$('edPick'),$('edit'));
-function openEdit(x){cur=x;armed=false;$('edDel').textContent='حذف التذكير نهائيًا';$('edText').value=x.text;$('edDate').value=isoDay(x.createdAt);edTray.set(x.images);foundLine($('edFound'),x.text);$('edit').showModal()}
-$('edText').oninput=()=>foundLine($('edFound'),$('edText').value);
+let cur;const edTray=tray($('edTray'),$('edFile'),$('edPick'),$('edit'));
+function openEdit(x){cur=x;$('edSent').checked=!!x.sentAt;$('edText').value=x.text;$('edDate').value=isoDay(x.createdAt);edTray.set(x.images);foundLine($('edFound'),x.text,x.id);$('edit').showModal()}
+$('edText').oninput=()=>foundLine($('edFound'),$('edText').value,cur.id);
 const dropAssets=ids=>Promise.allSettled(ids.map(id=>assets?.delete(id)));
 const usedElse=(id,x)=>items.some(i=>i.id!==x.id&&i.images.includes(id));
 $('edSave').onclick=()=>{
   const x=cur,text=$('edText').value.trim();if(!text)return toast('النص فارغ.');
   busy($('edSave'),'جارٍ الحفظ…',async say=>{
     try{
-      const images=await edTray.upload(say),d=$('edDate').value,data={text,images};
+      const images=await edTray.upload(say),d=$('edDate').value,data={text,images};if($('edSent').checked!==!!x.sentAt)data.sentAt=$('edSent').checked?Date.now():null;
       if(d&&d!==isoDay(x.createdAt)){const[y,m,k]=d.split('-').map(Number);data.createdAt=new Date(y,m-1,k,12).getTime()}
       await db.doc('items/'+x.id).update(data);
       dropAssets(x.images.filter(i=>!images.includes(i)&&!usedElse(i,x)));
@@ -323,12 +370,7 @@ $('edSave').onclick=()=>{
     }catch(e){saveErr(e)}
   });
 };
-$('edDel').onclick=async()=>{
-  if(!armed){armed=true;$('edDel').textContent='اضغط مرة أخرى لتأكيد حذف التذكير وصوره';return}
-  const x=cur;$('edDel').disabled=true;
-  try{await db.doc('items/'+x.id).delete();dropAssets(x.images.filter(i=>!usedElse(i,x)));$('edit').close();toast('حُذف التذكير')}catch(e){toast(why(e))}
-  $('edDel').disabled=false;
-};
+$('edDel').onclick=async()=>{const x=cur;if(await patch(x,{deletedAt:Date.now()})){$('edit').close();toast('نُقل إلى «المحذوفة»','تراجع',()=>patch(x,{deletedAt:null}))}};
 
 /* ---------- عارض الصور ---------- */
 let vx;const strip=$('strip'),vi=()=>Math.max(0,Math.min(vx.images.length-1,Math.round(Math.abs(strip.scrollLeft)/strip.clientWidth)));
@@ -389,21 +431,27 @@ async function openSend(x){
     if(r.missing)toast(`تعذّر تحميل ${r.missing} من الصور، ولن تظهر في الصورة المجمّعة.`);
   }catch{if(tok===sTok)$('sendPrev').textContent='تعذّر تجهيز الصورة. أغلق النافذة وأعد المحاولة.'}
 }
-const sent=x=>{if(!x.paidAt)patch(x,{sentAt:Date.now()})};
+/* عند إلغاء نافذة المشاركة يعيده زر «لم أرسله» إلى قائمة ما لم يُرسل */
+async function sent(l,msg){
+  l=l.filter(x=>!x.paidAt);if(!l.length)return toast(msg);
+  const was=l.map(x=>x.sentAt),at=Date.now();for(const x of l)if(!await patch(x,{sentAt:at}))return;
+  toast(msg+' ووُضعت علامة «أُرسل»','لم أرسله',async()=>{for(let i=0;i<l.length;i++)await patch(l[i],{sentAt:was[i]})});
+}
 const nameOf=x=>[x.chat.split(/\s+/).slice(0,3).join('-')||'تذكير',x.amount].filter(Boolean).join('-').replace(/[\\/:*?"<>|]/g,'');
-$('sendShare').onclick=async()=>{const x=sx;const c=copyText(x.text),ok=await saveFile(nameOf(x)+'.jpg',sImg.blob);if(ok){sent(x);if(await c)toast('الصورة جاهزة، والنص منسوخ للصق')}};
-$('sendCopyImg').onclick=async()=>{const x=sx;try{await navigator.clipboard.write([new ClipboardItem({'image/png':sImg.png})]);sent(x);toast('نُسخت الصورة. الصقها في محادثة WhatsApp.')}catch{toast('المتصفح لم يسمح بنسخ الصورة. استخدم زر المشاركة أو الحفظ.')}};
+$('sendShare').onclick=async()=>{const x=sx;const c=copyText(x.text),ok=await saveFile(nameOf(x)+'.jpg',sImg.blob);if(ok){$('send').close();sent([x],await c?'نُسخ النص للصق،':'الصورة جاهزة،')}};
+$('sendCopyImg').onclick=async()=>{const x=sx;try{await navigator.clipboard.write([new ClipboardItem({'image/png':sImg.png})]);$('send').close();sent([x],'نُسخت الصورة، الصقها في WhatsApp،')}catch{toast('المتصفح لم يسمح بنسخ الصورة. استخدم زر المشاركة أو الحفظ.')}};
 $('sendCopyTxt').onclick=async()=>toast(await copyText(sx.text)?'نُسخ النص':'لم يسمح المتصفح بالنسخ.');
-$('sendWa').onclick=()=>sent(sx);
+$('sendWa').onclick=()=>{const x=sx;$('send').close();sent([x],'فُتح WhatsApp،')};
 
 /* ---------- التقرير ---------- */
 const groups=l=>{const m=new Map();for(const x of l){const k=fold(x.kind);if(!m.has(k))m.set(k,{name:x.kind,l:[]});m.get(k).l.push(x)}return[...m.entries()].sort((a,b)=>sum(b[1].l)-sum(a[1].l))};
-const picked=()=>{const v=$('rGroup').value;return due().filter(x=>!v||fold(x.kind)===v)};
-function openReport(){const g=groups(due());$('rGroup').innerHTML=`<option value="">الكل</option>`+g.map(([k,v])=>`<option value="${esc(k)}">${esc(v.name)}</option>`).join('');$('rGroup').hidden=g.length<2;drawSum();$('report').showModal()}
+const picked=()=>{const v=$('rGroup').value;return due().filter(x=>v==='all'||(v==='unsent'?!x.sentAt:v==='sent'?x.sentAt:'k:'+fold(x.kind)===v))};
+const head=()=>$('rGroup').value==='unsent'?'مبالغ مطلوب تحويلها':'تقرير المبالغ غير المسددة';
+function openReport(v='all'){const g=groups(due());$('rGroup').innerHTML='<option value="all">كل ما لم يُسدد</option><option value="unsent">لم تُرسل بعد</option><option value="sent">أُرسلت، بانتظار السداد</option>'+(g.length>1?g.map(([k,v])=>`<option value="k:${esc(k)}">${esc(v.name)}</option>`).join(''):'');$('rGroup').value=v;$('rTitle').textContent=v==='unsent'?'إرسال الكل في ملف واحد':'تقرير غير المسدد';drawSum();$('report').showModal()}
 function drawSum(){const l=picked();$('rSum').innerHTML=`<div><b>${count(l.length)}</b><b>${money(sum(l))} ريال</b></div>`+l.map(x=>`<div><span>${esc(x.chat||x.text)} <span class="meta">${age(x.createdAt)}</span></span><b>${x.amount!=null?money(x.amount):'—'}</b></div>`).join('')}
-$('openReport').onclick=openReport;$('rGroup').onchange=drawSum;
+$('openReport').onclick=()=>openReport();$('rGroup').onchange=drawSum;
 $('rCopy').onclick=async()=>{
-  const l=picked(),t=`تقرير المبالغ غير المسددة\n${day(Date.now())}\nالعدد: ${l.length}\nالإجمالي: ${money(sum(l))} ريال\n\n`+l.map((x,i)=>`${i+1}. ${x.text.replace(/\n+/g,' ')} (${age(x.createdAt)})`).join('\n');
+  const l=picked(),t=`${head()}\n${day(Date.now())}\nالعدد: ${l.length}\nالإجمالي: ${money(sum(l))} ريال\n\n`+l.map((x,i)=>`${i+1}. ${x.text.replace(/\n+/g,' ')} (${age(x.createdAt)})`).join('\n');
   toast(await copyText(t)?'نُسخ التقرير، الصقه في WhatsApp':'لم يسمح المتصفح بالنسخ.');
 };
 async function pdf(pages){ /* ملف PDF: كل صفحة صورة JPEG بمقاس A4 */
@@ -419,14 +467,14 @@ async function pdf(pages){ /* ملف PDF: كل صفحة صورة JPEG بمقاس
   put(`xref\n0 ${n}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer<</Size ${n}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
   return new Blob(parts,{type:'application/pdf'});
 }
-async function buildReport(l,withImgs,say){
+async function buildReport(l,withImgs,say,title){
   await fonts();
   const W=1240,H=1754,P=70,pages=[],R=W-P;let c,g,y,missing=0;
   const flush=async()=>{if(c)pages.push({blob:await jpeg(c,.88),w:W,h:H});c=null};
   const text=(s,x,yy,f,col='#0b1f4b',al='right')=>{g.font=f;g.fillStyle=col;g.textAlign=al;g.fillText(s,x,yy)};
   const heads=()=>{g.fillStyle='#e6e9f2';g.fillRect(P,y,W-2*P,50);text('م',R-14,y+34,F(700,23));text('البيان',R-76,y+34,F(700,23));text('التاريخ',P+440,y+34,F(700,23));text('المبلغ (ريال)',P+14,y+34,F(700,23),'#0b1f4b','left');y+=50};
   [c,g]=canvas(W,H);g.fillStyle='#0b1f4b';g.fillRect(0,0,W,300);
-  text('تقرير المبالغ غير المسددة',R,100,F(700,46),'#fff');text(day(Date.now()),R,150,F(400,27),'#c9d2ea');
+  text(title,R,100,F(700,46),'#fff');text(day(Date.now()),R,150,F(400,27),'#c9d2ea');
   text(money(sum(l))+' ريال',R,246,F(700,68),'#fff');text(count(l.length),P,246,F(500,32),'#fff','left');y=340;
   const gs=groups(l);
   if(gs.length>1&&gs.length<=12){text('الإجمالي حسب النوع',R,y+26,F(700,28));y+=48;for(const[,v]of gs){g.font=F(400,25);const n=wrap(g,v.name,760)[0];text(`${n} (${v.l.length})`,R,y+28,F(400,25));text(money(sum(v.l)),P+14,y+28,F(700,25),'#0b1f4b','left');y+=44}y+=26}
@@ -456,17 +504,18 @@ const resetPdf=()=>{ready=null;$('rPdf').textContent='إنشاء ملف PDF'};
 $('report').addEventListener('close',resetPdf);$('rImgs').onchange=resetPdf;$('rGroup').addEventListener('change',resetPdf);
 $('rPdf').onclick=async()=>{
   /* خطوتان: التجهيز ثم المشاركة، لأن الهاتف يشترط ضغطة مباشرة لفتح نافذة المشاركة */
-  if(ready)return saveFile(`غير-المسدد-${isoDay(Date.now())}.pdf`,ready);
-  let r;try{r=await busy($('rPdf'),'جارٍ إنشاء التقرير…',say=>buildReport(picked(),$('rImgs').checked,say))}catch{return toast('تعذّر إنشاء التقرير. جرّبه بدون الصور.')}
+  if(ready){const{blob,list,mark}=ready;if(await saveFile(`${mark?'للتحويل':'غير-المسدد'}-${isoDay(Date.now())}.pdf`,blob)&&mark){$('report').close();sent(list,'الملف جاهز،')}return}
+  const list=picked(),mark=$('rGroup').value==='unsent',title=head();if(!list.length)return toast('لا توجد مبالغ في هذا الاختيار.');
+  let r;try{r=await busy($('rPdf'),'جارٍ إنشاء التقرير…',say=>buildReport(list,$('rImgs').checked,say,title))}catch{return toast('تعذّر إنشاء التقرير. جرّبه بدون الصور.')}
   if(!$('report').open)return;
-  ready=r.blob;$('rPdf').textContent='مشاركة ملف PDF أو حفظه';toast(r.missing?`التقرير جاهز، لكن تعذّر تحميل ${r.missing} من الصور.`:'التقرير جاهز');
+  ready={blob:r.blob,list,mark};$('rPdf').textContent='مشاركة ملف PDF أو حفظه';toast(r.missing?`التقرير جاهز، لكن تعذّر تحميل ${r.missing} من الصور.`:'التقرير جاهز');
 };
 
 /* ---------- التشغيل ---------- */
 render();
 (async()=>{
   const use=n=>Promise.resolve(window.claude?.use?.(n)).catch(()=>null);
-  use('assets').then(a=>assets=a);use('downloads').then(d=>downloads=d);
+  use('assets').then(async a=>{assets=a;try{const{usage:u}=await a.list();if(u.bytes/u.maxBytes>.85||u.files/u.maxFiles>.85)toast('مساحة الصور قاربت الامتلاء. احذف نهائيًا تذكيرات قديمة سُددت.')}catch{}});use('downloads').then(d=>downloads=d);
   const slow=setTimeout(()=>{if(!loaded)$('sub').textContent='التحميل يستغرق وقتًا أطول من المعتاد. تحقق من الاتصال.'},10000);
   db=await use('db');
   if(!db){clearTimeout(slow);loaded=null;$('sub').textContent='تعذّر فتح البيانات. افتح الصفحة وأنت مسجّل الدخول في حسابك.';return}
@@ -474,8 +523,8 @@ render();
     if(!s.metadata.fromCache)clearTimeout(slow);
     if(s.metadata.fromCache&&s.empty&&!loaded)return;
     loaded=true;
-    items=s.docs.map(d=>{const v=d.data(),text=String(v.text||''),p=parse(text);return{id:d.id,text,images:Array.isArray(v.images)?v.images.map(String):[],createdAt:+v.createdAt||0,paidAt:+v.paidAt||null,sentAt:+v.sentAt||null,...p,fold:fold(text)}});
-    render();
+    items=s.docs.map(d=>{const v=d.data(),text=String(v.text||''),p=parse(text);return{id:d.id,text,images:Array.isArray(v.images)?v.images.map(String):[],createdAt:+v.createdAt||0,paidAt:+v.paidAt||null,sentAt:+v.sentAt||null,deletedAt:+v.deletedAt||null,...p,fold:fold(text)}});
+    render();if(!$("save").disabled)draft();
   },e=>{clearTimeout(slow);$('sub').textContent='انقطع الاتصال بالبيانات. أعد فتح الصفحة.'});
 })();
 }
