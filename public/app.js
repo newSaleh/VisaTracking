@@ -255,7 +255,7 @@ async function compose(x){
   const{list,missing}=await pictures(x.images),W=1600,P=44,[,m]=canvas(1,1);m.font=F(700,58);
   const lines=wrap(m,outgoing(x.text),W-2*P),top=P+lines.length*80+P,L=list.length&&grid(list,W-2*P,20,W-top),H=L?top+P+L.h+P:top;
   const s=Math.min(1,Math.sqrt(14e6/(W*H))),[c,g]=canvas(Math.round(W*s),Math.round(H*s));g.scale(s,s);
-  g.fillStyle='#0b1f4b';g.fillRect(0,0,W,top);g.fillStyle='#fff';g.font=F(700,58);lines.forEach((l,i)=>g.fillText(l,W-P,P+58+i*80));
+  g.fillStyle='#0b1f4b';if(L)g.fillRect(P,top-2,W-2*P,3);g.font=F(700,58);lines.forEach((l,i)=>g.fillText(l,W-P,P+58+i*80));
   if(L)paint(g,L,P,top+P,W-2*P,20);
   return{canvas:c,missing};
 }
