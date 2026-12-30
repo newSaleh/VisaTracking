@@ -1,4 +1,4 @@
-import { parse, takeDate, money, plural, lat } from './parse.js';
+import { parse, outgoing, takeDate, money, plural, lat } from './parse.js';
 import { connect, account, call, idb, pic, blobOf, keep, pending } from './own.js';
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -252,7 +252,7 @@ function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height
 async function compose(x){
   await fonts();
   const{list,missing}=await pictures(x.images),W=1600,P=44,[,m]=canvas(1,1);m.font=F(700,58);
-  const lines=wrap(m,x.text,W-2*P),top=P+lines.length*80+P,L=list.length&&grid(list,W-2*P,20,W-top),H=L?top+P+L.h+P:top;
+  const lines=wrap(m,outgoing(x.text),W-2*P),top=P+lines.length*80+P,L=list.length&&grid(list,W-2*P,20,W-top),H=L?top+P+L.h+P:top;
   const s=Math.min(1,Math.sqrt(14e6/(W*H))),[c,g]=canvas(Math.round(W*s),Math.round(H*s));g.scale(s,s);
   g.fillStyle='#0b1f4b';g.fillRect(0,0,W,top);g.fillStyle='#fff';g.font=F(700,58);lines.forEach((l,i)=>g.fillText(l,W-P,P+58+i*80));
   if(L)paint(g,L,P,top+P,W-2*P,20);
@@ -261,7 +261,7 @@ async function compose(x){
 let sx,sImg,sFiles,sTok=0;
 async function openSend(x){
   const tok=++sTok;sx=x;sImg=sFiles=null;$('sendAll').hidden=!phone||!x.images.length;$('sendAll').disabled=true;$('sendShare').className=$('sendAll').hidden?'main':'solid';$('sendShare').textContent=phone?'إرسالها مجمّعة في صورة واحدة':'حفظ الصورة المجمّعة';$('sendCopyImg').hidden=!window.ClipboardItem;$('sendPrev').textContent='جارٍ تجهيز الصورة…';$('sendShare').disabled=$('sendCopyImg').disabled=true;
-  $('sendWa').href='https://wa.me/?text='+encodeURIComponent(x.text);$('send').showModal();
+  $('sendWa').href='https://wa.me/?text='+encodeURIComponent(outgoing(x.text));$('send').showModal();
   try{
     const r=await compose(x),blob=await jpeg(r.canvas,.9),png=await new Promise(k=>r.canvas.toBlob(k,'image/png'));if(tok!==sTok)return;
     sImg={blob,png};const im=new Image();im.alt='معاينة الصورة المرسلة';im.src=URL.createObjectURL(blob);$('sendPrev').replaceChildren(im);
@@ -278,11 +278,11 @@ async function sent(l,msg){
   const was=l.map(x=>x.sentAt),at=Date.now();for(const x of l)if(!await patch(x,{sentAt:at}))return;
   toast(msg+' وُضعت علامة «أُرسل»','لم أرسله',async()=>{for(let i=0;i<l.length;i++)await patch(l[i],{sentAt:was[i]})});
 }
-const nameOf=x=>[x.chat.split(/\s+/).slice(0,3).join('-')||'تذكير',x.amount].filter(Boolean).join('-').replace(/[\\/:*?"<>|]/g,'');
-$('sendAll').onclick=async()=>{const x=sx,c=copyText(x.text),d={files:sFiles,text:x.text};if(await share(canShare(d)?d:{files:sFiles})){$('send').close();sent([x],await c?'والنص منسوخ إن احتجت إلى لصقه،':'اكتملت المشاركة،')}};
-$('sendShare').onclick=async()=>{const x=sx;const c=copyText(x.text),ok=await saveFile(nameOf(x)+'.jpg',sImg.blob);if(ok){$('send').close();sent([x],await c?'نُسخ النص للصق،':'الصورة جاهزة،')}};
+const nameOf=x=>[x.kind.split(/\s+/).slice(0,6).join('-'),x.amount].filter(Boolean).join('-').replace(/[\\/:*?"<>|]/g,'');
+$('sendAll').onclick=async()=>{const x=sx,t=outgoing(x.text),c=copyText(t),d={files:sFiles,text:t};if(await share(canShare(d)?d:{files:sFiles})){$('send').close();sent([x],await c?'والنص منسوخ إن احتجت إلى لصقه،':'اكتملت المشاركة،')}};
+$('sendShare').onclick=async()=>{const x=sx;const c=copyText(outgoing(x.text)),ok=await saveFile(nameOf(x)+'.jpg',sImg.blob);if(ok){$('send').close();sent([x],await c?'نُسخ النص للصق،':'الصورة جاهزة،')}};
 $('sendCopyImg').onclick=async()=>{const x=sx;try{await navigator.clipboard.write([new ClipboardItem({'image/png':sImg.png})]);$('send').close();sent([x],'نُسخت الصورة، الصقها في WhatsApp،')}catch{toast('المتصفح لم يسمح بنسخ الصورة. استخدم زر المشاركة أو الحفظ.')}};
-$('sendCopyTxt').onclick=async()=>toast(await copyText(sx.text)?'نُسخ النص':'لم يسمح المتصفح بالنسخ.');
+$('sendCopyTxt').onclick=async()=>toast(await copyText(outgoing(sx.text))?'نُسخ النص':'لم يسمح المتصفح بالنسخ.');
 $('sendWa').onclick=()=>{const x=sx;$('send').close();sent([x],'فُتح WhatsApp،')};
 
 /* ---------- التقرير ---------- */
@@ -290,10 +290,10 @@ const groups=l=>{const m=new Map();for(const x of l){const k=fold(x.kind);if(!m.
 const picked=()=>{const v=$('rGroup').value;return due().filter(x=>v==='all'||(v==='unsent'?ripe(x):v==='soon'?soon(x):v==='sent'?x.sentAt:'k:'+fold(x.kind)===v))};
 const head=()=>$('rGroup').value==='unsent'?'مبالغ مطلوب تحويلها':'تقرير المبالغ غير المسددة';
 function openReport(v='all'){const g=groups(due());$('rGroup').innerHTML='<option value="all">كل ما لم يُسدد</option><option value="unsent">حان موعدها ولم تُرسل</option><option value="soon">قادمة</option><option value="sent">أُرسلت، بانتظار السداد</option>'+(g.length>1?g.map(([k,v])=>`<option value="k:${esc(k)}">${esc(v.name)}</option>`).join(''):'');$('rGroup').value=v;$('rTitle').textContent=v==='unsent'?'إرسال الكل في ملف واحد':'تقرير غير المسدد';drawSum();$('report').showModal()}
-function drawSum(){const l=picked();$('rSum').innerHTML=`<div><b>${count(l.length)}</b><b>${money(sum(l))} ريال</b></div>`+l.map(x=>`<div><span>${esc(x.chat||x.text)} <span class="meta">${day(x.dueAt)}</span></span><b>${x.amount!=null?money(x.amount):'—'}</b></div>`).join('')}
+function drawSum(){const l=picked();$('rSum').innerHTML=`<div><b>${count(l.length)}</b><b>${money(sum(l))} ريال</b></div>`+l.map(x=>`<div><span>${esc(x.kind)} <span class="meta">${day(x.dueAt)}</span></span><b>${x.amount!=null?money(x.amount):'—'}</b></div>`).join('')}
 $('openReport').onclick=()=>openReport();$('rGroup').onchange=drawSum;
 $('rCopy').onclick=async()=>{
-  const l=picked(),t=`${head()}\n${day(Date.now())}\nالعدد: ${l.length}\nالإجمالي: ${money(sum(l))} ريال\n\n`+l.map((x,i)=>`${i+1}. ${x.text.replace(/\n+/g,' ')} (${day(x.dueAt)})`).join('\n');
+  const l=picked(),t=`${head()}\n${day(Date.now())}\nالعدد: ${l.length}\nالإجمالي: ${money(sum(l))} ريال\n\n`+l.map((x,i)=>`${i+1}. ${outgoing(x.text).replace(/\n+/g,' ')} (${day(x.dueAt)})`).join('\n');
   toast(await copyText(t)?'نُسخ التقرير، الصقه في WhatsApp':'لم يسمح المتصفح بالنسخ.');
 };
 async function pdf(pages){ /* ملف PDF: كل صفحة صورة JPEG بمقاس A4 */
@@ -322,7 +322,7 @@ async function buildReport(l,withImgs,say,title){
   if(gs.length>1&&gs.length<=12){text('الإجمالي حسب النوع',R,y+26,F(700,28));y+=48;for(const[,v]of gs){g.font=F(400,25);const n=wrap(g,v.name,760)[0];text(`${n} (${v.l.length})`,R,y+28,F(400,25));text(money(sum(v.l)),P+14,y+28,F(700,25),'#0b1f4b','left');y+=44}y+=26}
   heads();
   for(let i=0;i<l.length;i++){
-    const x=l[i];g.font=F(400,25);const all=wrap(g,x.text,540),ls=all.slice(0,30),h=Math.max(ls.length*36,72)+28;
+    const x=l[i];g.font=F(400,25);const all=wrap(g,outgoing(x.text),540),ls=all.slice(0,30),h=Math.max(ls.length*36,72)+28;
     if(y+h>H-P){await flush();[c,g]=canvas(W,H);y=P;heads()}
     text(String(i+1),R-14,y+42,F(500,24),'#56617d');ls.forEach((s,k)=>text(s,R-76,y+42+k*36,F(400,25)));
     text(day(x.dueAt),P+440,y+42,F(400,23));text(x.sentAt?'أُرسل '+age(x.sentAt):rel(x.dueAt),P+440,y+76,F(500,22),!x.sentAt&&diff(x.dueAt)>0?'#c00d50':'#56617d');
@@ -334,7 +334,7 @@ async function buildReport(l,withImgs,say,title){
     const x=l[i];if(!x.images.length)continue;say(`إرفاق الصور ${i+1} من ${l.length}…`);
     for(let k=0;k<x.images.length;k+=4){
       const r=await pictures(x.images.slice(k,k+4));missing+=r.missing;if(!r.list.length)continue;
-      [c,g]=canvas(W,H);g.font=F(700,34);const ls=wrap(g,`${i+1}. ${x.text}`,W-2*P).slice(0,8),top=P+ls.length*50+30;
+      [c,g]=canvas(W,H);g.font=F(700,34);const ls=wrap(g,`${i+1}. ${outgoing(x.text)}`,W-2*P).slice(0,8),top=P+ls.length*50+30;
       ls.forEach((s,j)=>text(s,R,P+34+j*50,F(700,34)));
       const aw=W-2*P,ah=H-top-P,L=grid(r.list,aw,18,ah),q=Math.min(1,ah/L.h);paint(g,L,P,top,aw,18,q);await flush();
     }

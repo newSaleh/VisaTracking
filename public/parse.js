@@ -20,3 +20,11 @@ export function takeDate(line) {
   if (y < 2020 || y > 2100 || t.getMonth() !== mo - 1 || t.getDate() !== d) return { text: line, due: null };
   return { text: line.slice(0, m[1].length).trim(), due: t.getTime() };
 }
+
+/* النص كما يُرسل للآخرين: «محادثة فلان» تذكير لصاحب التطبيق وحده، فلا تخرج في رسالة ولا صورة ولا تقرير ولا اسم ملف */
+export function outgoing(text) {
+  const cut = end => text.replace(new RegExp('[\\s،,(\\-–]*(?:(?:في|من|على)\\s+)?[وب]?(?:ال|لل)?محادث[ةه](?![ء-ي])[^\\n]*?(?=' + end + ')', 'g'), ' ').split('\n').map(l => l.replace(/\s{2,}/g, ' ').trim()).filter(Boolean).join('\n');
+  const { amount } = parse(text); let t = cut('مبلغ|\\n|$');
+  if (parse(t).amount !== amount) t = cut('مبلغ|[\\d٠-٩۰-۹]|\\n|$'); // المبلغ مكتوب بعد الاسم دون كلمة «مبلغ»
+  return t || (amount != null ? `مبلغ ${money(amount)} ريال` : 'مبلغ مرتجع');
+}
