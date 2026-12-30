@@ -237,16 +237,17 @@ function wrap(g,text,w){
     out.push(l)}
   return out;
 }
-/* يوزّع الصور على أعمدة بأقرب شكل إلى المربع كي تبقى واضحة في WhatsApp */
-function grid(pics,W,gap,want){
-  let best;
-  for(let c=1;c<=Math.min(4,pics.length);c++){
-    const w=(W-gap*(c-1))/c,rows=[];let h=0;
-    for(let i=0;i<pics.length;i+=c){const r=pics.slice(i,i+c),rh=Math.max(...r.map(p=>p.height*w/p.width));rows.push({r,rh,y:h});h+=rh+gap}
-    h-=gap;const score=Math.abs(Math.log(h/want));if(!best||score<best.score)best={c,w,rows,h,score};
-  }
-  return best;
+/* توزيع الصور على c من الأعمدة */
+function rowsOf(pics,c,W,gap){
+  const w=(W-gap*(c-1))/c,rows=[];let h=0;
+  for(let i=0;i<pics.length;i+=c){const r=pics.slice(i,i+c),rh=Math.max(...r.map(p=>p.height*w/p.width));rows.push({r,rh,y:h});h+=rh+gap}
+  return{c,w,rows,h:h-gap};
 }
+const best=(pics,max,W,gap,score)=>Array.from({length:Math.min(max,pics.length)},(_,i)=>rowsOf(pics,i+1,W,gap)).reduce((a,b)=>score(b)>score(a)?b:a);
+/* أقرب شكل إلى المربع كي تبقى الصور واضحة في WhatsApp */
+const grid=(pics,W,gap,want)=>best(pics,4,W,gap,L=>-Math.abs(Math.log(L.h/want)));
+/* كل الصور في مساحة واحدة W×H بأكبر حجم ممكن */
+const fit=(pics,W,H,gap)=>best(pics,pics.length,W,gap,L=>L.w*Math.min(1,H/L.h));
 const paint=(g,L,x0,y0,W,gap,k=1)=>{for(const{r,y}of L.rows){const rw=r.length*L.w+(r.length-1)*gap;r.forEach((p,i)=>{const w=L.w*k,h=p.height*L.w/p.width*k,x=x0+(W-rw*k)/2+(rw-(i+1)*L.w-i*gap)*k;g.drawImage(p,x,y0+y*k,w,h);g.strokeStyle='#d5d9e4';g.lineWidth=2;g.strokeRect(x,y0+y*k,w,h)})}};
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.direction='rtl';g.textAlign='right';g.textBaseline='alphabetic';return[c,g]}
 async function compose(x){
@@ -312,7 +313,7 @@ async function pdf(pages){ /* ملف PDF: كل صفحة صورة JPEG بمقاس
 async function buildReport(l,withImgs,say,title){
   await fonts();
   const W=1240,H=1754,P=70,pages=[],R=W-P;let c,g,y,missing=0;
-  const flush=async()=>{if(c)pages.push({blob:await jpeg(c,.88),w:W,h:H});c=null};
+  const flush=async()=>{if(c)pages.push({blob:await jpeg(c,.88),w:c.width,h:c.height});c=null};
   const text=(s,x,yy,f,col='#0b1f4b',al='right')=>{g.font=f;g.fillStyle=col;g.textAlign=al;g.fillText(s,x,yy)};
   const heads=()=>{g.fillStyle='#e6e9f2';g.fillRect(P,y,W-2*P,50);text('م',R-14,y+34,F(700,23));text('البيان',R-76,y+34,F(700,23));text('الموعد',P+440,y+34,F(700,23));text('المبلغ (ريال)',P+14,y+34,F(700,23),'#0b1f4b','left');y+=50};
   [c,g]=canvas(W,H);g.fillStyle='#0b1f4b';g.fillRect(0,0,W,300);
@@ -332,12 +333,11 @@ async function buildReport(l,withImgs,say,title){
   await flush();
   if(withImgs)for(let i=0;i<l.length;i++){
     const x=l[i];if(!x.images.length)continue;say(`إرفاق الصور ${i+1} من ${l.length}…`);
-    for(let k=0;k<x.images.length;k+=4){
-      const r=await pictures(x.images.slice(k,k+4));missing+=r.missing;if(!r.list.length)continue;
-      [c,g]=canvas(W,H);g.font=F(700,34);const ls=wrap(g,`${i+1}. ${outgoing(x.text)}`,W-2*P).slice(0,8),top=P+ls.length*50+30;
-      ls.forEach((s,j)=>text(s,R,P+34+j*50,F(700,34)));
-      const aw=W-2*P,ah=H-top-P,L=grid(r.list,aw,18,ah),q=Math.min(1,ah/L.h);paint(g,L,P,top,aw,18,q);await flush();
-    }
+    /* كل صور التذكير في صفحة واحدة، بدقة مضاعفة لتبقى مقروءة عند التكبير */
+    const r=await pictures(x.images);missing+=r.missing;if(!r.list.length)continue;
+    [c,g]=canvas(W*2,H*2);g.scale(2,2);g.font=F(700,34);const ls=wrap(g,`${i+1}. ${outgoing(x.text)}`,W-2*P).slice(0,8),top=P+ls.length*50+30;
+    ls.forEach((s,j)=>text(s,R,P+34+j*50,F(700,34)));
+    const aw=W-2*P,ah=H-top-P,L=fit(r.list,aw,ah,18);paint(g,L,P,top,aw,18,Math.min(1,ah/L.h));r.list.forEach(p=>p.close?.());await flush();
   }
   return{blob:await pdf(pages),missing};
 }
