@@ -411,8 +411,15 @@ render();
 const stuck=()=>{if(loaded||!$('gate').hidden)return;$('sub').innerHTML='لم تصل التذكيرات بعد. هي محفوظة على الخادم. <button id="again" class="gear">إعادة المحاولة</button>';$('again').onclick=()=>location.reload()};
 setInterval(()=>{if(loaded||!$('gate').hidden||document.hidden)waited=0;else if(++waited===8)stuck()},1000);
 let waited=0;const old=navigator.serviceWorker?.controller;
-navigator.serviceWorker?.register('/sw.js').catch(()=>{});
-navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(old&&!loaded&&$('gate').hidden)location.reload()});
+/* الإصدار الجديد يعمل فور وصوله، ولا تُعاد الصفحة وأنت تكتب أو تختار صورًا أو فاتح نافذة */
+let newer=false,touched=false,picking=0;
+const swap=()=>{if(newer&&!touched&&!document.querySelector('dialog[open]'))location.reload()};
+const reg=navigator.serviceWorker?.register('/sw.js').catch(()=>null);
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(old){newer=true;swap()}});
+for(const e of['pointerdown','keydown'])addEventListener(e,()=>touched=true,true);
+addEventListener('click',e=>{if(e.target.type==='file')picking=Infinity},true);
+for(const e of['change','cancel'])addEventListener(e,x=>{if(x.target.type==='file')picking=Date.now()+30000},true);
+addEventListener('visibilitychange',()=>{if(document.hidden)return;reg?.then(r=>r?.update()).catch(()=>{});if(Date.now()>picking&&!document.querySelector('dialog[open]')){touched=false;swap()}});
 db=await connect({gate,
   status:(s,n)=>{$('sync').textContent=s==='ok'?'محفوظ ومتزامن':s==='busy'?'جارٍ الحفظ…':n?'محفوظ على هذا الجهاز، وسيُرفع عند عودة الاتصال':!loaded?'لا يوجد اتصال بالخادم، وتُعاد المحاولة تلقائيًا':'لا يوجد اتصال، تعرض الصفحة آخر نسخة محفوظة'},
   lost:n=>toast(`تعذّر حفظ ${n} من التعديلات على الخادم. راجع آخر ما أدخلته.`)});
