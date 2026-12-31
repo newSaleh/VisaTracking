@@ -131,10 +131,10 @@ function render(){
   $('openReport').disabled=!d.length;
   if(tab==='bin'&&!bin.length)tab='due';
   $('tabBin').hidden=!bin.length;
-  for(const[k,t,n,c]of[['tabDue','due','لم تُسدد',d.length],['tabPaid','paid','سُددت',paid.length],['tabBin','bin','المحذوفة',bin.length]]){$(k).textContent=`${n} (${c})`;$(k).setAttribute('aria-pressed',tab===t)}
+  for(const[k,t,n,c]of[['tabDue','due','لم تُسدد',d.length],['tabSent','sent','أُرسلت ولم تُسدد',w],['tabPaid','paid','سُددت',paid.length],['tabBin','bin','المحذوفة',bin.length]]){$(k).textContent=`${n} (${c})`;$(k).setAttribute('aria-pressed',tab===t)}
   if(!loaded)return;
   const q=fold($('q').value.trim()),key=x=>tab==='bin'?x.deletedAt:tab==='paid'?x.paidAt:o==='new'?x.createdAt:x.dueAt,o=$('sort').value;
-  let l=({due:d,paid,bin})[tab].filter(x=>!q||q.split(/\s+/).every(w=>x.fold.includes(w)));
+  let l=({due:d,sent:d.filter(x=>x.sentAt),paid,bin})[tab].filter(x=>!q||q.split(/\s+/).every(w=>x.fold.includes(w)));
   l.sort((a,b)=>o==='big'?(b.amount||0)-(a.amount||0):o==='new'?key(b)-key(a):key(a)-key(b));
   let h='';
   if(tab==='due'){
@@ -142,10 +142,11 @@ function render(){
     if(A.length)h+=grp('حان موعدها',A,A.length>1&&!q?'<button class="main" data-a="all">إرسال الكل في ملف واحد</button>':'')+cut.filter(ripe).map(card).join('');
     if(B.length)h+=grp('أُرسلت، بانتظار السداد',B,'')+cut.filter(x=>x.sentAt).map(card).join('');
     if(C.length)h+=grp('قادمة',C,'')+cut.filter(soon).map(card).join('');
-  }else h=l.slice(0,shown).map(card).join('');
+  }else h=(tab==='sent'&&l.length?grp('بانتظار السداد',l,''):'')+l.slice(0,shown).map(card).join('');
   $('list').innerHTML=h+(l.length>shown?`<div class="empty"><button data-a="more">عرض المزيد (${l.length-shown})</button></div>`:'')
    ||(q?'<div class="empty"><b>لا نتائج</b>جرّب جزءًا من الاسم أو المبلغ.</div>'
      :tab==='due'?(live().length?'<div class="empty"><b>كل المبالغ سُددت</b>ستظهر هنا التذكيرات الجديدة.</div>':'<div class="empty"><b>ابدأ بأول تذكير</b>الصق نص الرسالة وأضف صور المحادثة ثم احفظ. يمكنك لصق عدة رسائل دفعة واحدة، كل رسالة في سطر.</div>')
+     :tab==='sent'?'<div class="empty"><b>لا شيء بانتظار السداد</b>ما ترسله يظهر هنا حتى تضغط «تم السداد».</div>'
      :'<div class="empty"><b>لا شيء هنا بعد</b>ما تعلّمه «تم السداد» ينتقل إلى هنا.</div>');
 }
 const grp=(t,l,btn)=>`<div class="grp"><h3>${t}<span>${count(l.length)}، ${money(sum(l))} ريال</span></h3>${btn}</div>`;
@@ -185,9 +186,9 @@ $('list').onclick=async e=>{
   if(a==='send')openSend(x);
   if(a==='edit')openEdit(x);
 };
-for(const[k,t]of[['tabDue','due'],['tabPaid','paid'],['tabBin','bin']])$(k).onclick=()=>{tab=t;shown=60;$('sort').value=t!=='due'?'new':store.get('sort')||'old';render()};
+for(const[k,t]of[['tabDue','due'],['tabSent','sent'],['tabPaid','paid'],['tabBin','bin']])$(k).onclick=()=>{tab=t;shown=60;$('sort').value=t!=='due'&&t!=='sent'?'new':store.get('sort')||'old';render()};
 $('q').oninput=()=>{shown=60;render()};
-$('sort').value=store.get('sort')||'old';$('sort').onchange=()=>{if(tab==='due')store.set('sort',$('sort').value);render()};
+$('sort').value=store.get('sort')||'old';$('sort').onchange=()=>{if(tab==='due'||tab==='sent')store.set('sort',$('sort').value);render()};
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close()});
 
 /* ---------- تعديل ---------- */
