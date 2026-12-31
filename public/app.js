@@ -131,21 +131,22 @@ function render(){
   $('openReport').disabled=!d.length;
   if(tab==='bin'&&!bin.length)tab='due';
   $('tabBin').hidden=!bin.length;
-  for(const[k,t,n,c]of[['tabDue','due','لم تُسدد',d.length],['tabSent','sent','أُرسلت ولم تُسدد',w],['tabPaid','paid','سُددت',paid.length],['tabBin','bin','المحذوفة',bin.length]]){$(k).textContent=`${n} (${c})`;$(k).setAttribute('aria-pressed',tab===t)}
+  for(const[k,t,n,c]of[['tabDue','due','لم تُرسل ولم تُسدد',d.length-w],['tabSent','sent','أُرسلت ولم تُسدد',w],['tabPaid','paid','سُددت',paid.length],['tabBin','bin','المحذوفة',bin.length]]){$(k).textContent=`${n} (${c})`;$(k).setAttribute('aria-pressed',tab===t)}
   if(!loaded)return;
   const q=fold($('q').value.trim()),key=x=>tab==='bin'?x.deletedAt:tab==='paid'?x.paidAt:o==='new'?x.createdAt:x.dueAt,o=$('sort').value;
-  let l=({due:d,sent:d.filter(x=>x.sentAt),paid,bin})[tab].filter(x=>!q||q.split(/\s+/).every(w=>x.fold.includes(w)));
+  /* كل تذكير في تاب واحد فقط */
+  const sets={due:d.filter(x=>!x.sentAt),sent:d.filter(x=>x.sentAt),paid,bin},hit=x=>!q||q.split(/\s+/).every(w=>x.fold.includes(w));
+  let l=sets[tab].filter(hit);
   l.sort((a,b)=>o==='big'?(b.amount||0)-(a.amount||0):o==='new'?key(b)-key(a):key(a)-key(b));
   let h='';
   if(tab==='due'){
-    const A=l.filter(ripe),B=l.filter(x=>x.sentAt),C=l.filter(soon);l=[...A,...B,...C];const cut=l.slice(0,shown);
+    const A=l.filter(ripe),C=l.filter(soon);l=[...A,...C];const cut=l.slice(0,shown);
     if(A.length)h+=grp('حان موعدها',A,A.length>1&&!q?'<button class="main" data-a="all">إرسال الكل في ملف واحد</button>':'')+cut.filter(ripe).map(card).join('');
-    if(B.length)h+=grp('أُرسلت، بانتظار السداد',B,'')+cut.filter(x=>x.sentAt).map(card).join('');
     if(C.length)h+=grp('قادمة',C,'')+cut.filter(soon).map(card).join('');
   }else h=(tab==='sent'&&l.length?grp('بانتظار السداد',l,''):'')+l.slice(0,shown).map(card).join('');
   $('list').innerHTML=h+(l.length>shown?`<div class="empty"><button data-a="more">عرض المزيد (${l.length-shown})</button></div>`:'')
-   ||(q?'<div class="empty"><b>لا نتائج</b>جرّب جزءًا من الاسم أو المبلغ.</div>'
-     :tab==='due'?(live().length?'<div class="empty"><b>كل المبالغ سُددت</b>ستظهر هنا التذكيرات الجديدة.</div>':'<div class="empty"><b>ابدأ بأول تذكير</b>الصق نص الرسالة وأضف صور المحادثة ثم احفظ. يمكنك لصق عدة رسائل دفعة واحدة، كل رسالة في سطر.</div>')
+   ||(q?`<div class="empty"><b>لا نتائج هنا</b>${Object.keys(sets).filter(k=>k!==tab&&sets[k].some(hit)).map(k=>`<button data-a="tab" data-t="${k}">${$({due:'tabDue',sent:'tabSent',paid:'tabPaid',bin:'tabBin'}[k]).textContent.replace(/ \(.*/,'')}: ${sets[k].filter(hit).length}</button>`).join(' ')||'جرّب جزءًا من الاسم أو المبلغ.'}</div>`
+     :tab==='due'?(d.length?'<div class="empty"><b>أُرسلت كل التذكيرات</b>ما ينتظر السداد تجده في «أُرسلت ولم تُسدد».</div>':live().length?'<div class="empty"><b>كل المبالغ سُددت</b>ستظهر هنا التذكيرات الجديدة.</div>':'<div class="empty"><b>ابدأ بأول تذكير</b>الصق نص الرسالة وأضف صور المحادثة ثم احفظ. يمكنك لصق عدة رسائل دفعة واحدة، كل رسالة في سطر.</div>')
      :tab==='sent'?'<div class="empty"><b>لا شيء بانتظار السداد</b>ما ترسله يظهر هنا حتى تضغط «تم السداد».</div>'
      :'<div class="empty"><b>لا شيء هنا بعد</b>ما تعلّمه «تم السداد» ينتقل إلى هنا.</div>');
 }
@@ -173,6 +174,7 @@ $('cardFile').onchange=async()=>{
 $('list').onclick=async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
   if(a==='more'){shown+=60;return render()}
+  if(a==='tab')return openTab(b.dataset.t);
   if(a==='all')return openReport('unsent');
   const x=items.find(i=>i.id===b.closest('article').dataset.id);if(!x)return;
   if((a==='pay'&&!x.sentAt||a==='purge')&&!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent=a==='pay'?'لم يُرسل بعد، أكّد السداد':'أكّد الحذف النهائي';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=t}},4000);return}
@@ -186,7 +188,8 @@ $('list').onclick=async e=>{
   if(a==='send')openSend(x);
   if(a==='edit')openEdit(x);
 };
-for(const[k,t]of[['tabDue','due'],['tabSent','sent'],['tabPaid','paid'],['tabBin','bin']])$(k).onclick=()=>{tab=t;shown=60;$('sort').value=t!=='due'&&t!=='sent'?'new':store.get('sort')||'old';render()};
+for(const[k,t]of[['tabDue','due'],['tabSent','sent'],['tabPaid','paid'],['tabBin','bin']])$(k).onclick=()=>openTab(t);
+function openTab(t){tab=t;shown=60;$('sort').value=t!=='due'&&t!=='sent'?'new':store.get('sort')||'old';render()}
 $('q').oninput=()=>{shown=60;render()};
 $('sort').value=store.get('sort')||'old';$('sort').onchange=()=>{if(tab==='due'||tab==='sent')store.set('sort',$('sort').value);render()};
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close()});
@@ -278,7 +281,7 @@ async function openSend(x){
 async function sent(l,msg){
   l=l.filter(x=>!x.paidAt);if(!l.length)return toast(msg);
   const was=l.map(x=>x.sentAt),at=Date.now();for(const x of l)if(!await patch(x,{sentAt:at}))return;
-  toast(msg+' وُضعت علامة «أُرسل»','لم أرسله',async()=>{for(let i=0;i<l.length;i++)await patch(l[i],{sentAt:was[i]})});
+  toast(msg+' تجده في «أُرسلت ولم تُسدد»','لم أرسله',async()=>{for(let i=0;i<l.length;i++)await patch(l[i],{sentAt:was[i]})});
 }
 const nameOf=x=>[x.kind.split(/\s+/).slice(0,6).join('-'),x.amount].filter(Boolean).join('-').replace(/[\\/:*?"<>|]/g,'');
 $('sendAll').onclick=async()=>{const x=sx,t=outgoing(x.text),c=copyText(t),d={files:sFiles,text:t};if(await share(canShare(d)?d:{files:sFiles})){$('send').close();sent([x],await c?'والنص منسوخ إن احتجت إلى لصقه،':'اكتملت المشاركة،')}};

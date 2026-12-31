@@ -52,7 +52,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--hot);flex:none;ma
 .tray button{position:absolute;top:-6px;left:-6px;min-height:0;width:32px;height:32px;padding:0;border-radius:50%;background:var(--ink);color:var(--bg);border:2px solid var(--bg);font-size:18px}
 .drop{outline:3px dashed var(--hot);outline-offset:8px;border-radius:6px}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;background:var(--field);border-radius:12px;padding:4px;margin-bottom:10px}
-.tabs button{flex:1 1 auto;white-space:nowrap;padding-inline:8px;font-size:15px;border:0;border-radius:9px;color:var(--soft)}
+.tabs button{flex:1 1 auto;white-space:nowrap;padding-inline:6px;font-size:14px;border:0;border-radius:9px;color:var(--soft)}
 .tabs [aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:700;box-shadow:0 1px 4px #0b1f4b2e}
 .tools{display:grid;grid-template-columns:minmax(0,1fr) 138px;gap:8px;margin-bottom:6px}
 article{border-bottom:1px solid var(--line);padding:18px 0}
